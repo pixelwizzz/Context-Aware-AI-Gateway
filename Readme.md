@@ -1,73 +1,121 @@
-# 🧠 Context-Aware AI Gateway
+#  Context-Aware AI Gateway
 
-A backend middleware designed to make LLM integrations **more secure, controllable, and cost-efficient**.
-
----
-
-## Overview
-
-Most applications integrate LLMs by directly sending user input from the frontend to an AI provider. While this approach is simple, it introduces several issues:
-
-* Unfiltered input can lead to **prompt injection risks**
-* Users must manually craft prompts for better results
-* No control over **usage patterns or cost**
-
-This project introduces an **AI Gateway layer** that sits between the client and the LLM to address these concerns in a structured way.
+> A backend gateway and testing interface for building **secure**, **controlled**, and **cost-efficient** LLM applications.
 
 ---
 
-## Architecture
+##  The Problem
+
+Directly connecting a frontend to an LLM API works for demos — but breaks down in production:
+
+| Challenge | Impact |
+|---|---|
+| No input control | Malformed or adversarial prompts reach the model |
+| Prompt injection risk | Users can manipulate model behavior |
+| No cost regulation | Unbounded token usage and API spend |
+
+This project solves that with an **AI Gateway layer** — a structured control point between users and the model.
+
+---
+
+## 🏗 Architecture
 
 ```
-Client → AI Gateway → LLM Provider
+┌─────────────────────────────────────┐
+│           Streamlit UI              │
+│         Testing Interface           │
+│             Port 8501               │
+└──────────────┬──────────────────────┘
+               │  HTTP Request
+               ▼
+┌─────────────────────────────────────┐
+│        AI Gateway — FastAPI         │
+│             Port 8000               │
+│                                     │
+│  ┌─────────────┐  ┌──────────────┐  │
+│  │    Input    │  │    Intent    │  │
+│  │ Sanitization│─▶│   Routing    │  │
+│  └─────────────┘  └──────┬───────┘  │
+│                          │          │
+│                 ┌────────▼────────┐  │
+│                 │    Prompt       │  │
+│                 │  Construction   │  │
+│                 └─────────────────┘  │
+└──────────────┬──────────────────────┘
+               │  Structured Prompt
+               ▼
+┌─────────────────────────────────────┐
+│           LLM Provider              │
+│     Gemini · OpenAI · any model     │
+└─────────────────────────────────────┘
 ```
 
-The gateway acts as a control layer that processes every request before it reaches the model.
+Every request passes through the gateway before reaching the model — enforcing structure, consistency, and safety.
 
 ---
 
-## Key Features
+##  Key Features
 
-### 1. Input Sanitization
+###  Input Sanitization
+Pre-processes user input to strip noise and reduce the likelihood of malformed or adversarial prompts reaching the model.
 
-Pre-processes user input to remove noise and reduce the risk of malformed or adversarial prompts.
+###  Intent-Based Prompting
+Maps user input to predefined contexts (e.g. `summary`, `coding`) and automatically injects structured system prompts — no ad-hoc prompting.
 
-### 2. Intent-Based Prompting
+###  Decoupled Frontend & Backend
+The Streamlit UI talks to the FastAPI backend over HTTP — a clean separation of concerns that mirrors real-world system design.
 
-Maps user input to predefined contexts (e.g., `summary`, `coding`) and injects structured system prompts.
-This removes the need for users to manually optimize prompts.
-
-### 3. Decoupled Model Layer
-
-The frontend is abstracted from the LLM provider.
-Switching between models (e.g., OpenAI, Gemini) requires no frontend changes.
+### Unified Container Deployment
+Both the API and UI run inside a single Docker container, keeping deployment simple and infrastructure overhead low.
 
 ---
 
-## Tech Stack
+## 🛠 Tech Stack
 
-* FastAPI
-* Python
-* Docker (planned)
+| Layer | Technology |
+|---|---|
+| Backend API | FastAPI |
+| Frontend UI | Streamlit |
+| Language | Python |
+| Deployment | Docker |
 
 ---
 
-## Running Locally
+## Getting Started
+
+### Using Docker _(Recommended)_
 
 ```bash
-pip install -r requirements.txt
+docker build -t ai-gateway-full .
+docker run -p 8000:8000 -p 8501:8501 ai-gateway-full
+```
+
+| Interface | URL |
+|---|---|
+| Frontend UI | http://localhost:8501 |
+| API Docs (Swagger) | http://localhost:8000/docs |
+
+---
+
+### Local Development
+
+**Backend**
+```bash
 uvicorn app.main:app --reload
 ```
 
-Access the API docs at:
-http://127.0.0.1:8000/docs
+**Frontend**
+```bash
+streamlit run app/streamlit_app.py
+```
 
 ---
 
-## Example Request
+##  Example Request
 
-```json
+```http
 POST /v1/chat
+Content-Type: application/json
 
 {
   "user_input": "Explain APIs",
@@ -77,15 +125,26 @@ POST /v1/chat
 
 ---
 
-## Roadmap
 
-* [ ] Redis-based rate limiting for request control
-* [ ] Semantic caching for faster responses and reduced LLM usage
-* [ ] Integration with live LLM APIs (streaming support)
-* [ ] Telemetry and logging (latency, token usage, request patterns)
+##  Design Philosophy
+
+This project treats LLMs as **external systems that require controlled interaction** — not simple APIs you call freely.
+
+The focus is on the system design layer:
+
+- **Input control & validation** — what reaches the model matters
+- **Prompt standardization** — consistent prompts yield consistent results
+- **Service abstraction** — the frontend never knows which model is behind the gateway
+- **Cost-aware architecture** — every token costs money; design accordingly
 
 ---
 
-## Notes
+##  Summary
 
-This project focuses on the **system design aspect of LLM integration**, particularly around control, scalability, and abstraction, rather than just API consumption.
+This repository demonstrates how to move from a basic LLM integration to a **structured, production-oriented architecture** with clear separation of concerns — built to scale, safe to deploy.
+
+---
+
+<div align="center">
+  <sub>Built with FastAPI · Streamlit · Docker · Python</sub>
+</div>
